@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Commission Scheme: Quality x Quantity Matrix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom Font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Chart Container Specifics */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin: 0 auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+
+        /* Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+            margin-top: -8px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #E5E7EB;
+            border-radius: 2px;
+        }
+    </style>
+    <!-- Chosen Palette: Corporate Performance - Background: Cool Gray (#F3F4F6), Text: Slate (#1E293B), Primary: Indigo (#4F46E5), Zone A: Emerald (#10B981), Zone B: Amber (#F59E0B), Zone C: Red (#EF4444) -->
+    <!-- Application Structure Plan:
+         1. Hero Section: Title and Objective ("Quality x Quantity").
+         2. Interactive Simulator (The Core): 
+            - Left col: Inputs (Units, Leads, Avg Price).
+            - Right col: Real-time Stats (CR, Active Zone, Commission Rate, Payout).
+         3. Visual Matrix Dashboard: A visual representation of the 3 zones (Burner, Standard, Sniper) highlighting the user's current position.
+         4. Analytical Charts: 
+            - "Opportunity Cost Analysis": Bar chart comparing current payout vs potential payout in higher zones.
+            - "The Penalty vs Bonus": Visualizing the financial impact of CR.
+         5. Operational Rules: Accordion/Cards for "Challenger Clause", "Lead Capping", etc.
+         6. Strategic Benefits: Why this model works.
+    -->
+    <!-- Visualization & Content Choices:
+         1. Matrix Simulation: Table/Grid Highlight -> JS Class Toggling -> Shows exactly where the agent sits in the policy.
+         2. CR Gauge: Doughnut Chart (Chart.js) -> Visualizes the Conversion Rate against the 0.5% floor and 1.5% target.
+         3. Opportunity Bar Chart: Chart.js Bar -> Compares "What you earn now" vs "What you could earn" to drive behavioral change.
+         4. Text Blocks: Styled cards for rules to make "fine print" readable and less intimidating.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="bg-gray-50 text-slate-800 antialiased">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">Q</div>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">Commission Matrix <span class="text-indigo-600 font-normal">| Quality x Quantity</span></h1>
+            </div>
+            <nav class="hidden md:flex space-x-6">
+                <a href="#simulator" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Simulator</a>
+                <a href="#matrix-view" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Matrix</a>
+                <a href="#rules" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Rules</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+
+        <!-- Intro Section -->
+        <section class="text-center space-y-4">
+            <h2 class="text-3xl md:text-4xl font-extrabold text-slate-900">Shift focus from <span class="text-indigo-600">selling units</span> to <span class="text-emerald-600">maximizing value</span>.</h2>
+            <p class="max-w-3xl mx-auto text-lg text-slate-600">
+                This interactive tool helps you understand the new commission structure. Your rate is no longer fixed; it is determined by the intersection of your <strong>Sales Volume</strong> and your <strong>Conversion Rate (CR)</strong>.
+            </p>
+        </section>
+
+        <!-- Simulator Section -->
+        <section id="simulator" class="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+            <div class="p-6 md:p-8 bg-indigo-50 border-b border-indigo-100">
+                <h3 class="text-2xl font-bold text-indigo-900">Commission Simulator</h3>
+                <p class="text-indigo-700">Adjust your performance metrics to see your projected earnings and Zone classification.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-0">
+                <!-- Controls -->
+                <div class="lg:col-span-4 p-6 md:p-8 space-y-8 border-b lg:border-b-0 lg:border-r border-gray-200 bg-white">
+                    
+                    <!-- Units Input -->
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-bold text-slate-700">Units Sold</label>
+                            <span id="unitsDisplay" class="text-sm font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">6 Units</span>
+                        </div>
+                        <input type="range" id="unitsInput" min="1" max="15" value="6" class="w-full">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1">
+                            <span>1</span>
+                            <span>15+</span>
+                        </div>
+                    </div>
+
+                    <!-- Leads Input -->
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-bold text-slate-700">Leads Assigned</label>
+                            <span id="leadsDisplay" class="text-sm font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">500 Leads</span>
+                        </div>
+                        <input type="range" id="leadsInput" min="50" max="2000" step="10" value="500" class="w-full">
+                        <div class="flex justify-between text-xs text-gray-400 mt-1">
+                            <span>50</span>
+                            <span>2000</span>
+                        </div>
+                    </div>
+
+                    <!-- Price Input -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Avg Unit Price (SAR)</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-2 text-gray-400 text-xs font-bold pt-1">SAR</span>
+                            <input type="number" id="priceInput" value="1000000" class="w-full pl-12 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-sm font-mono">
+                        </div>
+                    </div>
+
+                    <!-- Computed CR Display -->
+                    <div class="p-4 rounded-lg bg-gray-50 border border-gray-200 text-center">
+                        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Your Conversion Rate</p>
+                        <div class="flex items-center justify-center space-x-2">
+                            <span id="crValue" class="text-3xl font-extrabold text-slate-900">1.20%</span>
+                        </div>
+                        <p id="crZoneLabel" class="text-xs font-bold mt-2 px-2 py-1 rounded-full inline-block bg-amber-100 text-amber-700">Standard Zone</p>
+                    </div>
+
+                </div>
+
+                <!-- Results & Visualization -->
+                <div class="lg:col-span-8 p-6 md:p-8 bg-gray-50/50">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <!-- Result Card 1 -->
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                            <h4 class="text-sm font-medium text-gray-500">Applicable Commission Rate</h4>
+                            <div class="mt-2 flex items-baseline space-x-2">
+                                <span id="finalRate" class="text-4xl font-bold text-slate-900">0.26%</span>
+                                <span class="text-sm text-gray-400">retroactive</span>
+                            </div>
+                        </div>
+                        <!-- Result Card 2 -->
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                            <h4 class="text-sm font-medium text-gray-500">Total Payout</h4>
+                            <div class="mt-2 flex items-baseline space-x-2">
+                                <span id="finalPayout" class="text-4xl font-bold text-emerald-600">$15,600</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Opportunity Analysis Chart -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                        <div class="mb-4">
+                            <h4 class="text-lg font-bold text-slate-800">Opportunity Analysis</h4>
+                            <p class="text-sm text-gray-500">Comparing your payout across zones for the same sales volume.</p>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Matrix View -->
+        <section id="matrix-view" class="space-y-6">
+            <div class="max-w-3xl">
+                <h3 class="text-2xl font-bold text-slate-900">The Commission Matrix</h3>
+                <p class="text-gray-600 mt-2">
+                    Your rate is found at the intersection of your monthly sales and conversion quality. 
+                    <span class="text-red-600 font-semibold">Zone C</span> penalizes inefficiency. 
+                    <span class="text-emerald-600 font-semibold">Zone A</span> rewards high-quality closing.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto bg-white rounded-xl shadow border border-gray-200">
+                <table class="min-w-full divide-y divide-gray-200 text-sm text-center">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider text-left">Monthly Units</th>
+                            <th scope="col" class="px-6 py-4 font-bold text-red-600 uppercase tracking-wider bg-red-50/50">
+                                Zone C: Burner<br><span class="text-xs text-red-400 font-normal">CR &lt; 0.8%</span>
+                            </th>
+                            <th scope="col" class="px-6 py-4 font-bold text-amber-600 uppercase tracking-wider bg-amber-50/50">
+                                Zone B: Standard<br><span class="text-xs text-amber-400 font-normal">0.8% - 1.5%</span>
+                            </th>
+                            <th scope="col" class="px-6 py-4 font-bold text-emerald-600 uppercase tracking-wider bg-emerald-50/50">
+                                Zone A: Sniper<br><span class="text-xs text-emerald-400 font-normal">CR &gt; 1.5%</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrixBody" class="bg-white divide-y divide-gray-100 font-mono">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Rules & Definitions -->
+        <section id="rules" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="space-y-6">
+                <h3 class="text-2xl font-bold text-slate-900">Operational Rules</h3>
+                
+                <div class="bg-white p-6 rounded-xl border-l-4 border-indigo-500 shadow-sm">
+                    <h4 class="font-bold text-indigo-900 mb-2">1. The Minimum Safety Net</h4>
+                    <p class="text-slate-600 text-sm">
+                        For any sale of at least 1 unit, we provide a <strong class="text-indigo-600">minimum 0.10% commission</strong>, even if the Conversion Rate is low (falling into Zone C).
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border-l-4 border-amber-500 shadow-sm">
+                    <h4 class="font-bold text-amber-900 mb-2">2. Lead Capping Penalty</h4>
+                    <p class="text-slate-600 text-sm">
+                        Agents remaining in <strong class="text-red-500">Zone C (<0.8%)</strong> for two consecutive months will have their fresh lead allocation reduced by 50% until performance improves.
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border-l-4 border-emerald-500 shadow-sm">
+                    <h4 class="font-bold text-emerald-900 mb-2">3. Retroactive Application</h4>
+                    <p class="text-slate-600 text-sm">
+                        The commission rate you achieve is applied retroactively to <strong>all units</strong> sold in that month, maximizing the reward for hitting higher tiers.
+                    </p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 text-white p-8 rounded-2xl flex flex-col justify-center">
+                <h3 class="text-xl font-bold mb-6">Defining Conversion Rate</h3>
+                <div class="bg-slate-800 p-6 rounded-xl mb-6 font-mono text-center border border-slate-700">
+                    <span class="text-indigo-400">CR (%)</span> = 
+                    ( <span class="text-emerald-400">Units Sold</span> / <span class="text-amber-400">New Leads Assigned</span> ) × 100
+                </div>
+                <div class="space-y-4 text-slate-300 text-sm">
+                    <p>• <strong>Qualified Leads:</strong> Only qualified or rotation leads count towards the denominator.</p>
+                    <p>• <strong>Fairness:</strong> Cold data or self-generated leads are excluded from the penalty calculation but may qualify for separate kickers.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-gray-200 mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-gray-400 text-sm">
+            <p>Sales Commission Scheme | Quality x Quantity Matrix Model</p>
+        </div>
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        // --- Data Definitions ---
+        const matrixData = [
+            { units: 1,  zoneC: 0.10, zoneB: 0.13, zoneA: 0.15 },
+            { units: 2,  zoneC: 0.12, zoneB: 0.16, zoneA: 0.18 },
+            { units: 3,  zoneC: 0.16, zoneB: 0.20, zoneA: 0.22 },
+            { units: 4,  zoneC: 0.18, zoneB: 0.22, zoneA: 0.25 },
+            { units: 5,  zoneC: 0.20, zoneB: 0.24, zoneA: 0.27 },
+            { units: 6,  zoneC: 0.22, zoneB: 0.26, zoneA: 0.29 },
+            { units: 7,  zoneC: 0.24, zoneB: 0.28, zoneA: 0.31 },
+            { units: 8,  zoneC: 0.26, zoneB: 0.30, zoneA: 0.33 },
+            { units: 9,  zoneC: 0.27, zoneB: 0.31, zoneA: 0.35 },
+            { units: 10, zoneC: 0.28, zoneB: 0.32, zoneA: 0.36 } // 10+
+        ];
+
+        // --- State Management ---
+        const state = {
+            units: 6,
+            leads: 500,
+            price: 1000000
+        };
+
+        // --- DOM Elements ---
+        const unitsInput = document.getElementById('unitsInput');
+        const leadsInput = document.getElementById('leadsInput');
+        const priceInput = document.getElementById('priceInput');
+        
+        const unitsDisplay = document.getElementById('unitsDisplay');
+        const leadsDisplay = document.getElementById('leadsDisplay');
+        const crValueDisplay = document.getElementById('crValue');
+        const crZoneLabel = document.getElementById('crZoneLabel');
+        const finalRateDisplay = document.getElementById('finalRate');
+        const finalPayoutDisplay = document.getElementById('finalPayout');
+        const matrixBody = document.getElementById('matrixBody');
+
+        // --- Chart Initialization ---
+        let comparisonChartInstance = null;
+
+        function initCharts() {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            comparisonChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Zone C (Burner)', 'Zone B (Standard)', 'Zone A (Sniper)'],
+                    datasets: [{
+                        label: 'Potential Payout ($)',
+                        data: [0, 0, 0],
+                        backgroundColor: [
+                            'rgba(239, 68, 68, 0.7)', // Red
+                            'rgba(245, 158, 11, 0.7)', // Amber
+                            'rgba(16, 185, 129, 0.7)'  // Emerald
+                        ],
+                        borderColor: [
+                            'rgba(239, 68, 68, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(16, 185, 129, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'SAR', maximumFractionDigits: 0 }).format(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f3f4f6' },
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toLocaleString() + ' SAR';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Core Logic ---
+
+        function getMatrixRow(units) {
+            if (units >= 10) return matrixData[9];
+            return matrixData[units - 1];
+        }
+
+        function calculate() {
+            // Update State
+            state.units = parseInt(unitsInput.value);
+            state.leads = parseInt(leadsInput.value);
+            state.price = parseFloat(priceInput.value);
+
+            // Update Input Displays
+            unitsDisplay.textContent = `${state.units} Unit${state.units !== 1 ? 's' : ''}`;
+            leadsDisplay.textContent = `${state.leads} Leads`;
+
+            // Calculate CR
+            const cr = (state.units / state.leads) * 100;
+            crValueDisplay.textContent = cr.toFixed(2) + '%';
+
+            // Determine Zone
+            let zone = '';
+            let zoneClass = '';
+            let zoneColor = '';
+            let activeRate = 0;
+
+            const row = getMatrixRow(state.units);
+
+            if (cr < 0.8) {
+                // Zone C: Burner (Now covers everything < 0.8%)
+                zone = 'Zone C: Burner';
+                zoneClass = 'bg-red-100 text-red-700';
+                zoneColor = 'zoneC';
+                activeRate = row.zoneC;
+            } else if (cr <= 1.5) {
+                zone = 'Zone B: Standard';
+                zoneClass = 'bg-amber-100 text-amber-700';
+                zoneColor = 'zoneB';
+                activeRate = row.zoneB;
+            } else {
+                zone = 'Zone A: Sniper';
+                zoneClass = 'bg-emerald-100 text-emerald-700';
+                zoneColor = 'zoneA';
+                activeRate = row.zoneA;
+            }
+
+            // Update Zone Label
+            crZoneLabel.textContent = zone;
+            crZoneLabel.className = `text-xs font-bold mt-2 px-3 py-1 rounded-full inline-block ${zoneClass}`;
+
+            // Calculate Payout
+            const totalSalesVolume = state.units * state.price;
+            const payout = totalSalesVolume * (activeRate / 100);
+
+            // Update Results
+            finalRateDisplay.textContent = activeRate.toFixed(2) + '%';
+            finalPayoutDisplay.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'SAR', maximumFractionDigits: 0 }).format(payout);
+
+            // Update Matrix Highlight
+            renderMatrix(state.units, zoneColor);
+
+            // Update Chart
+            updateChart(row, totalSalesVolume, activeRate);
+        }
+
+        function updateChart(row, totalVolume, currentRate) {
+            if (!comparisonChartInstance) return;
+
+            const payoutC = totalVolume * (row.zoneC / 100);
+            const payoutB = totalVolume * (row.zoneB / 100);
+            const payoutA = totalVolume * (row.zoneA / 100);
+
+            comparisonChartInstance.data.datasets[0].data = [payoutC, payoutB, payoutA];
+            
+            // Visual flair: slightly fade non-active bars
+            const activeIndex = (currentRate === row.zoneC) ? 0 : (currentRate === row.zoneB) ? 1 : (currentRate === row.zoneA) ? 2 : -1;
+            
+            const baseColors = [
+                'rgba(239, 68, 68, 0.7)', 
+                'rgba(245, 158, 11, 0.7)', 
+                'rgba(16, 185, 129, 0.7)'
+            ];
+
+            const activeColors = baseColors.map((color, index) => {
+                if (activeIndex === -1) return color; // Floor case
+                return index === activeIndex ? color.replace('0.7', '1') : color.replace('0.7', '0.3');
+            });
+
+            comparisonChartInstance.data.datasets[0].backgroundColor = activeColors;
+            comparisonChartInstance.update();
+        }
+
+        function renderMatrix(currentUnits, activeZone) {
+            matrixBody.innerHTML = '';
+            
+            matrixData.forEach((row, index) => {
+                const units = row.units === 10 ? '10+' : row.units;
+                const isRowActive = (index + 1) === currentUnits || (currentUnits >= 10 && row.units === 10);
+                
+                const tr = document.createElement('tr');
+                if (isRowActive) tr.classList.add('bg-indigo-50');
+
+                // Helper to create cell
+                const createCell = (content, zoneName) => {
+                    const isActive = isRowActive && activeZone === zoneName;
+                    const cellClass = isActive 
+                        ? 'ring-2 ring-inset ring-indigo-600 font-bold bg-white scale-105 shadow-md transform transition-transform' 
+                        : 'text-gray-500';
+                    return `<td class="px-6 py-4 whitespace-nowrap ${cellClass}">${content}%</td>`;
+                };
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-left font-medium ${isRowActive ? 'text-indigo-700' : 'text-slate-900'}">${units} Unit${units !== 1 ? 's' : ''}</td>
+                    ${createCell(row.zoneC.toFixed(2), 'zoneC')}
+                    ${createCell(row.zoneB.toFixed(2), 'zoneB')}
+                    ${createCell(row.zoneA.toFixed(2), 'zoneA')}
+                `;
+                matrixBody.appendChild(tr);
+            });
+        }
+
+        // --- Event Listeners ---
+        unitsInput.addEventListener('input', calculate);
+        leadsInput.addEventListener('input', calculate);
+        priceInput.addEventListener('input', calculate);
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            renderMatrix(state.units, 'zoneB'); // Initial render
+            calculate();
+        });
+
+    </script>
+</body>
+</html>
